@@ -6,6 +6,7 @@ import { BorrowerTable } from './components/BorrowerTable'
 import { PredictRisk } from './components/PredictRisk'
 import { RecoveryView } from './components/RecoveryView'
 import { ActivityTimeline } from './components/ActivityTimeline'
+import { ControlCenter } from './components/ControlCenter'
 
 const tabs = [
   { id: 'dashboard', label: 'Dashboard' },
@@ -13,6 +14,7 @@ const tabs = [
   { id: 'predict', label: 'Predict' },
   { id: 'recovery', label: 'Recovery' },
   { id: 'timeline', label: 'Activity' },
+  { id: 'settings', label: 'Settings' },
 ]
 
 function App() {
@@ -67,6 +69,7 @@ function App() {
               {activeTab === 'predict' && <PredictRisk />}
               {activeTab === 'recovery' && <RecoveryView initialBorrowerId={selectedBorrower} />}
               {activeTab === 'timeline' && <ActivityTimeline />}
+              {activeTab === 'settings' && <ControlCenter />}
             </motion.div>
           </AnimatePresence>
         </div>

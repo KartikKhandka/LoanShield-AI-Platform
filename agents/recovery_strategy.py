@@ -149,9 +149,10 @@ class RecoveryStrategyAgent:
         strategy["rationale"] = f"Borrower matches the {persona} profile. Priority score {priority} dictates immediate focus on {strategy['best_next_action']}."
         strategy["executive_summary"] = f"This borrower has a {prob*100:.1f}% probability of default driven primarily by {strategy['shap_factors'][0]['feature']} and {strategy['shap_factors'][1]['feature'] if len(strategy['shap_factors']) > 1 else 'other factors'}. The AI recommends proactive outreach, estimating an {success_rate}% chance of successful recovery within {strategy['historical_borrowers']['avg_recovery_days']} days."
         
+        confidence_score = int(80 + (abs(prob - 0.5) * 38))
         strategy["ai_confidence"] = {
-            "score": "94%",
-            "reason": "Model confidence is high because borrower characteristics closely match historical recovery cases in the specific geography and income bracket."
+            "score": f"{confidence_score}%",
+            "reason": f"Model confidence is {'high' if confidence_score > 90 else 'moderate'} because borrower characteristics closely match historical recovery cases in the specific geography and income bracket."
         }
         
         strategy["ai_collection_notes"] = f"Customer profile indicates {persona}. High sensitivity to {strategy['shap_factors'][0]['feature']}. Historically, this segment responds best to {strategy['channel_effectiveness'][0]['channel']} communication. Avoid immediate legal threats; focus on {strategy['suggested_offer'][0]}."

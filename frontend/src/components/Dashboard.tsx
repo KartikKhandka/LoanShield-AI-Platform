@@ -27,6 +27,7 @@ const tooltipStyle = {
   background: 'rgba(8, 8, 15, 0.95)',
   border: '1px solid rgba(255,255,255,0.08)',
   borderRadius: '8px',
+  color: '#f0f0f5',
   fontSize: '12px',
   boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
 }

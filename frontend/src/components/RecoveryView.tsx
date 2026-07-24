@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import type { BorrowerProfile, RecoveryPlan } from '../types'
 import toast from 'react-hot-toast'
-import { Download, FileText, Database, Phone, Mail, MessageSquare, Smartphone } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Download, FileText, Database, Phone, Mail, MessageSquare, Smartphone, ChevronDown } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import jsPDF from 'jspdf'
 
@@ -12,12 +12,92 @@ const tooltipStyle = {
   background: 'rgba(8, 8, 15, 0.95)',
   border: '1px solid rgba(255,255,255,0.08)',
   borderRadius: '8px',
+  color: '#f0f0f5',
   fontSize: '12px',
+  boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+}
+
+function CustomBorrowerSelect({ borrowers, selected, onSelect }: { borrowers: BorrowerProfile[], selected: BorrowerProfile | null, onSelect: (b: BorrowerProfile) => void }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [hoveredOpt, setHoveredOpt] = useState<number | null>(null);
+
+  return (
+    <div style={{ position: 'relative', flex: 1, minWidth: 300 }}>
+      <button 
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="form-input text-sm"
+        style={{ 
+          cursor: 'pointer', 
+          display: 'flex', 
+          alignItems: 'center', 
+          justifyContent: 'space-between', 
+          width: '100%', 
+          textAlign: 'left'
+        }}
+      >
+        <span>
+          {selected 
+            ? `${selected.first_name} ${selected.last_name} • ${selected.borrower_id} • ${selected.risk_category}`
+            : "— Select an at-risk borrower —"
+          }
+        </span>
+        <ChevronDown size={16} className="text-tertiary" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+      </button>
+      
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -5 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -5 }}
+            transition={{ duration: 0.15 }}
+            style={{ 
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              zIndex: 50,
+              marginTop: 4,
+              maxHeight: 300,
+              overflowY: 'auto',
+              borderRadius: 'var(--radius-md)',
+              background: '#151520', 
+              border: '1px solid var(--border)',
+              boxShadow: '0 10px 25px rgba(0,0,0,0.8)'
+            }}
+          >
+            {borrowers.map((b) => (
+              <div 
+                key={b.id}
+                onMouseEnter={() => setHoveredOpt(b.id || null)}
+                onMouseLeave={() => setHoveredOpt(null)}
+                onClick={() => { onSelect(b); setIsOpen(false); }}
+                style={{ 
+                  padding: 'var(--space-3) var(--space-4)',
+                  fontSize: 'var(--text-sm)',
+                  cursor: 'pointer',
+                  transition: 'background 0.2s',
+                  color: selected?.id === b.id ? 'var(--accent)' : 'var(--text-primary)',
+                  background: selected?.id === b.id 
+                    ? 'rgba(139, 92, 246, 0.1)' 
+                    : (hoveredOpt === b.id ? 'rgba(255, 255, 255, 0.05)' : 'transparent')
+                }}
+              >
+                {b.first_name} {b.last_name} • {b.borrower_id} • <span style={{ color: b.risk_category === 'High Risk' ? 'var(--danger)' : b.risk_category === 'Medium Risk' ? 'var(--warning)' : 'var(--success)'}}>{b.risk_category}</span> • {((b.default_probability || 0) * 100).toFixed(1)}%
+              </div>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {isOpen && <div onClick={() => setIsOpen(false)} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40 }} />}
+    </div>
+  )
 }
 
 export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number | null }) {
   const [borrowers, setBorrowers] = useState<BorrowerProfile[]>([])
   const [selectedBorrower, setSelectedBorrower] = useState<BorrowerProfile | null>(null)
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [plan, setPlan] = useState<RecoveryPlan | null>(null)
 
@@ -123,27 +203,15 @@ export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number
         <p>AI-generated recovery plans with SHAP explanations and multi-channel communication.</p>
       </motion.div>
 
-      {/* Borrower Selector */}
       {!plan && (
         <motion.div variants={item} className="card mb-8">
           <div className="form-label mb-3">Select Borrower</div>
           <div className="flex gap-4" style={{ flexWrap: 'wrap' }}>
-            <select
-              className="form-input flex-1"
-              style={{ minWidth: 300 }}
-              onChange={(e) => {
-                const b = borrowers.find(b => b.id?.toString() === e.target.value)
-                setSelectedBorrower(b || null)
-              }}
-              value={selectedBorrower?.id || ""}
-            >
-              <option value="" disabled>— Select an at-risk borrower —</option>
-              {borrowers.map(b => (
-                <option key={b.id} value={b.id}>
-                  {b.first_name} {b.last_name} • {b.borrower_id} • {b.risk_category} • {((b.default_probability || 0) * 100).toFixed(1)}%
-                </option>
-              ))}
-            </select>
+            <CustomBorrowerSelect 
+              borrowers={borrowers} 
+              selected={selectedBorrower} 
+              onSelect={setSelectedBorrower} 
+            />
             <button className="btn btn-primary" onClick={handleGeneratePlan} disabled={!selectedBorrower || loading}>
               {loading ? 'Generating...' : 'Generate Plan'}
             </button>
@@ -151,7 +219,6 @@ export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number
         </motion.div>
       )}
 
-      {/* Loading */}
       {loading && (
         <div className="text-center" style={{ padding: 'var(--space-16) 0' }}>
           <div className="loading-pulse mb-4">
@@ -162,7 +229,6 @@ export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number
         </div>
       )}
 
-      {/* Empty State */}
       {!plan && !loading && (
         <motion.div variants={item} className="card text-center" style={{ padding: 'var(--space-16) var(--space-8)' }}>
           <h3 className="mb-2 text-secondary">Select a borrower above</h3>
@@ -170,7 +236,6 @@ export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number
         </motion.div>
       )}
 
-      {/* Recovery Plan Results */}
       {plan && !loading && (
         <motion.div
           variants={{ hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08 } } }}
@@ -178,7 +243,6 @@ export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number
           animate="show"
           className="space-y-6"
         >
-          {/* Executive Summary */}
           <motion.div variants={item} className="card-accent">
             <div className="flex justify-between items-start gap-4" style={{ flexWrap: 'wrap' }}>
               <div className="flex-1" style={{ minWidth: 300 }}>
@@ -193,7 +257,6 @@ export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number
             </div>
           </motion.div>
 
-          {/* KPI Row */}
           <div className="grid grid-3">
             <motion.div variants={item} className="card">
               <div className="metric-label">Recovery Priority</div>
@@ -218,7 +281,6 @@ export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number
             </motion.div>
           </div>
 
-          {/* Analysis + Strategy */}
           <div className="grid grid-2">
             <motion.div variants={item} className="card">
               <div className="metric-label mb-4">AI Risk Analysis</div>
@@ -270,7 +332,6 @@ export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number
             </motion.div>
           </div>
 
-          {/* Communication Channels */}
           <motion.div variants={item} className="card">
             <div className="metric-label mb-4">Channel Effectiveness</div>
             <div className="grid grid-4">
@@ -293,7 +354,6 @@ export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number
             </div>
           </motion.div>
 
-          {/* Timeline */}
           <motion.div variants={item} className="card">
             <div className="metric-label mb-6">Collection Timeline</div>
             <div className="timeline">
@@ -309,7 +369,6 @@ export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number
             </div>
           </motion.div>
 
-          {/* Reset */}
           <div className="text-center mt-8">
             <button className="btn btn-ghost" onClick={() => { setPlan(null); setSelectedBorrower(null); }}>
               Analyze Another Borrower
