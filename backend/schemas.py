@@ -12,6 +12,7 @@ class BorrowerProfile(BaseModel):
     annual_income: float
     employment_length_years: float
     credit_score: int
+    outstanding_balance: float = 0.0
     debt_to_income_ratio: float
     open_accounts: int
     payment_history_score: float
@@ -81,6 +82,10 @@ class DashboardMetricsResponse(BaseModel):
     executive_summary: str
     probability_histogram: list
     monthly_recovery_performance: list
+    avg_loan_amount: float
+    estimated_recovery_success_rate: float
+    credit_score_distribution: list
+    loan_portfolio_distribution: list
 
 class AuditLogEntry(BaseModel):
     id: str
@@ -108,6 +113,7 @@ class BorrowerSummary(BaseModel):
     last_name: Optional[str]
     loan_amount: float
     credit_score: int
+    outstanding_balance: float = 0.0
     risk_category: Optional[str] = None
     default_probability: Optional[float] = None
     created_at: Optional[str] = None

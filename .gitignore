@@ -8,5 +8,7 @@ env/
 
 .env
 *.db
+*.db-shm
+*.db-wal
 *.log
 .pytest_cache/

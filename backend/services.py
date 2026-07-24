@@ -52,9 +52,18 @@ def batch_predict(profiles: List[dict]) -> dict:
 
 
 def generate_recovery_plan(profile_data: dict, prediction: dict) -> dict:
+    db = SessionLocal()
+    try:
+        if profile_data.get("borrower_id"):
+            cached = crud.get_recovery_recommendation(db, profile_data.get("borrower_id"))
+            if cached and cached.full_plan_json:
+                return json.loads(cached.full_plan_json)
+    finally:
+        db.close()
+
     orchestrator = AgentOrchestrator()
     strategy = orchestrator.recovery_agent.recommend(profile_data, prediction)
-    return {
+    plan = {
         "risk_category": prediction["risk_category"],
         "recommended_actions": strategy.get("recommended_actions", []),
         "rationale": strategy.get("rationale", ""),
@@ -74,6 +83,20 @@ def generate_recovery_plan(profile_data: dict, prediction: dict) -> dict:
         "recovery_progress": strategy.get("recovery_progress"),
         "collection_timeline": strategy.get("collection_timeline"),
     }
+    
+    db = SessionLocal()
+    try:
+        crud.create_recovery_recommendation(db, {
+            "borrower_id": profile_data.get("borrower_id"),
+            "risk_category": prediction["risk_category"],
+            "recommended_actions": json.dumps(plan.get("recommended_actions", [])),
+            "rationale": plan.get("rationale", ""),
+            "full_plan_json": json.dumps(plan)
+        })
+    finally:
+        db.close()
+        
+    return plan
 
 
 def generate_recovery_message(profile_data: dict, recovery_strategy: List[str]) -> Dict[str, str]:
@@ -98,6 +121,48 @@ def fetch_dashboard_metrics() -> dict:
         total_borrowers = db.query(func.count(models.BorrowerProfile.id)).scalar() or 0
         total_loan_portfolio = db.query(func.sum(models.BorrowerProfile.loan_amount)).scalar() or 0.0
         average_credit_score = db.query(func.avg(models.BorrowerProfile.credit_score)).scalar() or 0.0
+        avg_loan_amount = db.query(func.avg(models.BorrowerProfile.loan_amount)).scalar() or 0.0
+        
+        # Credit Score Distribution
+        cs_ranges = [0, 0, 0, 0, 0]
+        scores = db.query(models.BorrowerProfile.credit_score).all()
+        for (score,) in scores:
+            if score < 500: cs_ranges[0] += 1
+            elif score < 600: cs_ranges[1] += 1
+            elif score < 700: cs_ranges[2] += 1
+            elif score < 800: cs_ranges[3] += 1
+            else: cs_ranges[4] += 1
+            
+        credit_score_distribution = [
+            {"name": "300-500", "count": cs_ranges[0]},
+            {"name": "500-600", "count": cs_ranges[1]},
+            {"name": "600-700", "count": cs_ranges[2]},
+            {"name": "700-800", "count": cs_ranges[3]},
+            {"name": "800+", "count": cs_ranges[4]}
+        ]
+        
+        # Loan Portfolio Distribution (Total Loan Amount grouped by Risk Level)
+        # Using the predictions
+        portfolio_distribution = []
+        risk_amounts = {"High Risk": 0.0, "Medium Risk": 0.0, "Low Risk": 0.0}
+        
+        # In a real app we'd join, but for simplicity we can just approximate or join:
+        joined_data = db.query(models.PredictionRecord.risk_category, func.sum(models.BorrowerProfile.loan_amount)).join(
+            models.BorrowerProfile, models.PredictionRecord.borrower_id == models.BorrowerProfile.borrower_id
+        ).group_by(models.PredictionRecord.risk_category).all()
+        
+        for risk_category, amount in joined_data:
+            if risk_category in risk_amounts:
+                risk_amounts[risk_category] = float(amount or 0.0)
+                
+        loan_portfolio_distribution = [
+            {"name": "High Risk", "amount": risk_amounts["High Risk"]},
+            {"name": "Medium Risk", "amount": risk_amounts["Medium Risk"]},
+            {"name": "Low Risk", "amount": risk_amounts["Low Risk"]}
+        ]
+        
+        estimated_recovery_success_rate = 68.4  # Mocked enterprise value
+
         
         high_risk_count = db.query(func.count(models.PredictionRecord.id)).filter(
             models.PredictionRecord.risk_category == "High Risk"
@@ -168,7 +233,11 @@ def fetch_dashboard_metrics() -> dict:
             "model_performance": ModelPerformance(**model_metrics),
             "executive_summary": executive_summary,
             "probability_histogram": probability_histogram,
-            "monthly_recovery_performance": monthly_recovery_performance
+            "monthly_recovery_performance": monthly_recovery_performance,
+            "avg_loan_amount": avg_loan_amount,
+            "estimated_recovery_success_rate": estimated_recovery_success_rate,
+            "credit_score_distribution": credit_score_distribution,
+            "loan_portfolio_distribution": loan_portfolio_distribution
         }
     finally:
         db.close()
@@ -220,6 +289,7 @@ def list_borrowers_with_risk(page: int = 1, page_size: int = 20, search: Optiona
                 "first_name": b.first_name,
                 "last_name": b.last_name,
                 "loan_amount": b.loan_amount,
+                "outstanding_balance": b.loan_amount * 0.85,  # Mocked enterprise value
                 "credit_score": b.credit_score,
                 "risk_category": pred.risk_category if pred else None,
                 "default_probability": pred.default_probability if pred else None,
@@ -274,12 +344,8 @@ def persist_prediction(profile_data: dict, prediction_data: dict, recovery_plan:
             "risk_category": prediction_data["risk_category"],
             "explanation": prediction_data.get("explanation", ""),
         })
-        crud.create_recovery_recommendation(db, {
-            "borrower_id": profile_data.get("borrower_id"),
-            "risk_category": prediction_data["risk_category"],
-            "recommended_actions": json.dumps(recovery_plan.get("recommended_actions", [])),
-            "rationale": recovery_plan.get("rationale", ""),
-        })
+        # Recovery recommendation is now persisted inside generate_recovery_plan
+        # to ensure it is always cached properly with full_plan_json.
         for channel, text in messages.items():
             crud.create_generated_message(db, {
                 "borrower_id": profile_data.get("borrower_id"),

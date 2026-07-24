@@ -70,11 +70,7 @@ audit_log_data = [
     }
 ]
 
-FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend" / "dist"
-ASSETS_DIR = FRONTEND_DIR / "assets"
 
-if ASSETS_DIR.exists():
-    app.mount("/assets", StaticFiles(directory=str(ASSETS_DIR)), name="assets")
 
 @app.get("/api/v1/audit-log", tags=["Audit Log"])
 def get_audit_log():
@@ -95,24 +91,9 @@ def add_audit_log(entry: dict):
         audit_log_data.pop(0)
     return new_entry
 
-if ASSETS_DIR.exists():
-    app.mount("/assets", StaticFiles(directory=str(ASSETS_DIR)), name="assets")
-
-
-
 @app.get("/", include_in_schema=False)
-def serve_frontend():
-    index_path = FRONTEND_DIR / "index.html"
-    if index_path.exists():
-        return FileResponse(str(index_path), media_type="text/html")
+def root():
     return {"message": "Loan Default Prediction API v1.0.0", "docs": "/docs"}
-
-@app.get("/favicon.ico", include_in_schema=False)
-def serve_favicon():
-    favicon_path = FRONTEND_DIR / "vite.svg"
-    if favicon_path.exists():
-        return FileResponse(str(favicon_path))
-    raise HTTPException(status_code=404, detail="Favicon not found")
 
 
 
@@ -131,6 +112,10 @@ def api_predict(profile: BorrowerProfile):
     """Predict default risk for a single borrower."""
     try:
         data = profile.model_dump()
+        if not data.get('borrower_id'):
+            import uuid
+            data['borrower_id'] = f'LN-{str(uuid.uuid4())[:8].upper()}'
+        
         prediction = predict_default_risk(data)
         
         persist_prediction(data, prediction, {"recommended_actions": [], "rationale": ""}, {})
@@ -145,6 +130,9 @@ def api_full_analysis(profile: BorrowerProfile):
     """Run complete pipeline: predict → recovery plan → generate messages."""
     try:
         data = profile.model_dump()
+        if not data.get('borrower_id'):
+            import uuid
+            data['borrower_id'] = f'LN-{str(uuid.uuid4())[:8].upper()}'
         result = full_analysis(data)
         
         persist_prediction(data, result["prediction"], result["recovery"], result["messages"])
@@ -177,7 +165,13 @@ def api_message(payload: MessageRequest):
 def api_batch_predict(payload: BatchPredictRequest):
     """Run predictions on multiple borrower profiles at once."""
     try:
-        profiles = [p.model_dump() for p in payload.profiles]
+        profiles = []
+        for p in payload.profiles:
+            data = p.model_dump()
+            if not data.get('borrower_id'):
+                import uuid
+                data['borrower_id'] = f'LN-{str(uuid.uuid4())[:8].upper()}'
+            profiles.append(data)
         result = batch_predict(profiles)
         return result
     except Exception as exc:
@@ -241,3 +235,7 @@ def legacy_recovery_plan(profile: BorrowerProfile):
 @app.get("/dashboard-metrics", response_model=DashboardMetricsResponse, include_in_schema=False)
 def legacy_dashboard_metrics():
     return api_dashboard_metrics()
+
+@app.get("/api/v1/audit/logs", tags=["Audit Log"])
+def get_audit_logs():
+    return {"logs": sorted(audit_log_data, key=lambda x: x["timestamp"], reverse=True)}

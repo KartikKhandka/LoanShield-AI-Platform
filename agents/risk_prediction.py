@@ -46,8 +46,9 @@ class RiskPredictionAgent:
 
     def _predict_score(self, features: np.ndarray, raw_features: pd.DataFrame) -> float:
         if self.model is None:
-            return 0.25
-        probability = self.model.predict_proba(features)[0][1]
+            probability = 0.25
+        else:
+            probability = self.model.predict_proba(features)[0][1]
         
         # Continuously scale the probability based on Debt-to-Income
         dti = raw_features["debt_to_income_ratio"].iloc[0]
@@ -64,6 +65,22 @@ class RiskPredictionAgent:
         # Continuously scale the probability based on Loan Amount
         loan = raw_features["loan_amount"].iloc[0]
         probability += (loan - 20000) / 500000.0
+            
+        # Additional features
+        emp_years = raw_features["employment_length_years"].iloc[0]
+        probability += (5 - emp_years) * 0.01
+        
+        accounts = raw_features["open_accounts"].iloc[0]
+        probability += (accounts - 5) * 0.01
+        
+        term = raw_features["loan_term_months"].iloc[0]
+        probability += (term - 36) * 0.005
+        
+        rate = raw_features["interest_rate"].iloc[0]
+        probability += (rate - 10.0) * 0.015
+        
+        history = raw_features["payment_history_score"].iloc[0]
+        probability += (0.9 - history) * 0.5
             
         return float(np.clip(probability, 0.0, 1.0))
 

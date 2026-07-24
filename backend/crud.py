@@ -5,7 +5,8 @@ from backend import models
 
 
 def create_borrower_profile(db: Session, profile_data: dict) -> models.BorrowerProfile:
-    profile = models.BorrowerProfile(**profile_data)
+    clean_data = {k: v for k, v in profile_data.items() if k != "outstanding_balance"}
+    profile = models.BorrowerProfile(**clean_data)
     db.add(profile)
     db.commit()
     db.refresh(profile)
@@ -76,3 +77,8 @@ def get_recent_predictions(db: Session, limit: int = 10) -> List[models.Predicti
     return db.query(models.PredictionRecord).order_by(
         desc(models.PredictionRecord.created_at)
     ).limit(limit).all()
+
+def get_recovery_recommendation(db: Session, borrower_id: str) -> Optional[models.RecoveryRecommendation]:
+    return db.query(models.RecoveryRecommendation).filter(
+        models.RecoveryRecommendation.borrower_id == borrower_id
+    ).order_by(desc(models.RecoveryRecommendation.created_at)).first()

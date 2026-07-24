@@ -5,92 +5,73 @@ import { Dashboard } from './components/Dashboard'
 import { BorrowerTable } from './components/BorrowerTable'
 import { PredictRisk } from './components/PredictRisk'
 import { RecoveryView } from './components/RecoveryView'
-import { AuditLogView } from './components/AuditLogView'
-import './App.css'
+import { ActivityTimeline } from './components/ActivityTimeline'
+
+const tabs = [
+  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'borrowers', label: 'Portfolio' },
+  { id: 'predict', label: 'Predict' },
+  { id: 'recovery', label: 'Recovery' },
+  { id: 'timeline', label: 'Activity' },
+]
 
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard')
   const [selectedBorrower, setSelectedBorrower] = useState<number | null>(null)
+  const [riskFilter, setRiskFilter] = useState<string>('All')
+  const [isScrolled, setIsScrolled] = useState(false)
 
   return (
-    <motion.div 
-      className="app-container"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.8 }}
-    >
-      <div className="bg-orbs">
-        <div className="orb-1"></div>
-        <div className="orb-2"></div>
-      </div>
-      
-      <motion.nav 
-        className="top-nav"
-        initial={{ y: -50, opacity: 0 }}
+    <div className="app-shell">
+      <motion.nav
+        className={`top-nav ${isScrolled ? 'scrolled' : ''}`}
+        initial={{ y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.6, delay: 0.2 }}
+        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
       >
         <div className="nav-brand">
-          <ShieldCheck size={28} style={{ color: 'var(--primary-glow)' }} />
+          <ShieldCheck size={22} />
           LoanShield AI
         </div>
         <div className="nav-links">
-          <button 
-            className={`nav-link ${activeTab === 'dashboard' ? 'active' : ''}`}
-            onClick={() => setActiveTab('dashboard')}
-          >
-            Dashboard
-          </button>
-          <button 
-            className={`nav-link ${activeTab === 'borrowers' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('borrowers'); setSelectedBorrower(null); }}
-          >
-            Portfolio
-          </button>
-          <button 
-            className={`nav-link ${activeTab === 'predict' ? 'active' : ''}`}
-            onClick={() => setActiveTab('predict')}
-          >
-            Predict Risk
-          </button>
-          <button 
-            className={`nav-link ${activeTab === 'recovery' ? 'active' : ''}`}
-            onClick={() => setActiveTab('recovery')}
-          >
-            Recovery Strategy
-          </button>
-          <button 
-            className={`nav-link ${activeTab === 'audit' ? 'active' : ''}`}
-            onClick={() => setActiveTab('audit')}
-          >
-            Audit Log
-          </button>
+          {tabs.map(tab => (
+            <button
+              key={tab.id}
+              className={`nav-link ${activeTab === tab.id ? 'active' : ''}`}
+              onClick={() => {
+                setActiveTab(tab.id)
+                if (tab.id === 'borrowers') setSelectedBorrower(null)
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </motion.nav>
-      
-      <motion.main 
-        className="main-content"
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.8, delay: 0.4 }}
+
+      <main
+        className="main-scroll-area"
+        onScroll={(e) => setIsScrolled((e.target as HTMLElement).scrollTop > 20)}
       >
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.3 }}
-          >
-            {activeTab === 'dashboard' && <Dashboard setActiveTab={setActiveTab} />}
-            {activeTab === 'borrowers' && <BorrowerTable setActiveTab={setActiveTab} onSelectBorrower={setSelectedBorrower} />}
-            {activeTab === 'predict' && <PredictRisk />}
-            {activeTab === 'recovery' && <RecoveryView initialBorrowerId={selectedBorrower} />}
-            {activeTab === 'audit' && <AuditLogView />}
-          </motion.div>
-        </AnimatePresence>
-      </motion.main>
-    </motion.div>
+        <div className="page-container">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {activeTab === 'dashboard' && <Dashboard setActiveTab={setActiveTab} setRiskFilter={setRiskFilter} />}
+              {activeTab === 'borrowers' && <BorrowerTable setActiveTab={setActiveTab} onSelectBorrower={setSelectedBorrower} riskFilter={riskFilter} setRiskFilter={setRiskFilter} />}
+              {activeTab === 'predict' && <PredictRisk />}
+              {activeTab === 'recovery' && <RecoveryView initialBorrowerId={selectedBorrower} />}
+              {activeTab === 'timeline' && <ActivityTimeline />}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </main>
+    </div>
   )
 }
 

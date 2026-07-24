@@ -1,24 +1,32 @@
-
 import { useState } from 'react'
-import { Zap, ShieldCheck } from 'lucide-react'
+import type { PredictionResponse } from '../types'
+import toast from 'react-hot-toast'
+import { motion } from 'framer-motion'
+
+const item = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } }
+
+const fields = [
+  { name: 'first_name', label: 'First Name', type: 'text' },
+  { name: 'last_name', label: 'Last Name', type: 'text' },
+  { name: 'loan_amount', label: 'Loan Amount ($)', type: 'number' },
+  { name: 'annual_income', label: 'Annual Income ($)', type: 'number' },
+  { name: 'credit_score', label: 'Credit Score', type: 'number' },
+  { name: 'debt_to_income_ratio', label: 'Debt-to-Income Ratio', type: 'number' },
+  { name: 'employment_length_years', label: 'Employment (Years)', type: 'number' },
+  { name: 'open_accounts', label: 'Open Accounts', type: 'number' },
+  { name: 'payment_history_score', label: 'Payment History Score', type: 'number' },
+  { name: 'loan_term_months', label: 'Loan Term (Months)', type: 'number' },
+  { name: 'interest_rate', label: 'Interest Rate (%)', type: 'number' },
+]
 
 export function PredictRisk() {
   const [formData, setFormData] = useState({
-    first_name: '',
-    last_name: '',
-    loan_amount: '',
-    annual_income: '',
-    employment_length_years: '5',
-    credit_score: '',
-    debt_to_income_ratio: '',
-    open_accounts: '5',
-    payment_history_score: '0.9',
-    loan_term_months: '36',
-    interest_rate: '10.5'
+    first_name: '', last_name: '', loan_amount: '', annual_income: '',
+    employment_length_years: '5', credit_score: '', debt_to_income_ratio: '',
+    open_accounts: '5', payment_history_score: '0.9', loan_term_months: '36', interest_rate: '10.5',
   })
-  
   const [loading, setLoading] = useState(false)
-  const [result, setResult] = useState<any>(null)
+  const [result, setResult] = useState<PredictionResponse | null>(null)
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }))
@@ -28,7 +36,7 @@ export function PredictRisk() {
     e.preventDefault()
     setLoading(true)
     try {
-      const res = await fetch('http://localhost:8000/api/v1/predict', {
+      const res = await fetch(import.meta.env.VITE_API_URL + '/api/v1/predict', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -41,77 +49,85 @@ export function PredictRisk() {
           open_accounts: parseInt(formData.open_accounts),
           payment_history_score: parseFloat(formData.payment_history_score),
           loan_term_months: parseInt(formData.loan_term_months),
-          interest_rate: parseFloat(formData.interest_rate)
-        })
+          interest_rate: parseFloat(formData.interest_rate),
+        }),
       })
       const data = await res.json()
       setResult(data)
+      toast.success('Prediction generated successfully!')
     } catch (err) {
       console.error(err)
+      toast.error('Failed to generate prediction.')
     } finally {
       setLoading(false)
     }
   }
 
+  const riskColor = result?.risk_category === 'High Risk' ? 'var(--danger)' : result?.risk_category === 'Medium Risk' ? 'var(--warning)' : 'var(--success)'
+
   return (
-    <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-      <h1 className="mb-1 text-center">Predictive Risk Engine</h1>
-      <p className="mb-8 text-center text-muted">Input borrower details to evaluate default risk using our neural network.</p>
-      
-      <div className="card">
+    <motion.div
+      variants={{ hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } }}
+      initial="hidden"
+      animate="show"
+      style={{ maxWidth: 800, margin: '0 auto' }}
+    >
+      <motion.div variants={item} className="page-header">
+        <h1>Predict Risk</h1>
+        <p>Evaluate borrower default probability using the neural network model.</p>
+      </motion.div>
+
+      <motion.div variants={item} className="card">
         {result ? (
-          <div className="text-center" style={{ padding: '2rem 0' }}>
-            <h2 className="mb-4" style={{ 
-              color: result.risk_category === 'High Risk' ? 'var(--red)' : 
-                     result.risk_category === 'Medium Risk' ? 'var(--yellow)' : 'var(--green)' 
-            }}>
-              {result.risk_category}
-            </h2>
-            <p className="mb-4">{result.explanation}</p>
-            <p className="mb-4 text-muted">Probability of default: {(result.default_probability * 100).toFixed(1)}%</p>
-            <button className="btn btn-secondary" onClick={() => setResult(null)}>Analyze Another</button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit}>
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              <div className="form-group">
-                <label className="form-label">First Name</label>
-                <input type="text" name="first_name" value={formData.first_name} onChange={handleChange} className="form-input" required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Last Name</label>
-                <input type="text" name="last_name" value={formData.last_name} onChange={handleChange} className="form-input" required />
-              </div>
-            </div>
-            
-            <div className="form-group mb-4">
-              <label className="form-label">Loan Amount ($)</label>
-              <input type="number" name="loan_amount" value={formData.loan_amount} onChange={handleChange} className="form-input" required />
-            </div>
-            
-            <div className="form-group mb-4">
-              <label className="form-label">Annual Income ($)</label>
-              <input type="number" name="annual_income" value={formData.annual_income} onChange={handleChange} className="form-input" required />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            className="text-center"
+            style={{ padding: 'var(--space-10) 0' }}
+          >
+            {/* Risk Gauge */}
+            <div style={{ margin: '0 auto var(--space-6)', width: 140, height: 140, borderRadius: '50%', border: `3px solid ${riskColor}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
+              <span className="font-mono font-bold" style={{ fontSize: 'var(--text-3xl)', color: riskColor }}>
+                {(result.default_probability * 100).toFixed(0)}%
+              </span>
+              <span className="text-xs text-tertiary">Default</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="form-group">
-                <label className="form-label">Credit Score</label>
-                <input type="number" name="credit_score" value={formData.credit_score} onChange={handleChange} className="form-input" required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Debt-to-Income Ratio</label>
-                <input type="number" step="0.01" name="debt_to_income_ratio" value={formData.debt_to_income_ratio} onChange={handleChange} className="form-input" required />
-              </div>
+            <h2 style={{ color: riskColor, marginBottom: 'var(--space-3)' }}>{result.risk_category}</h2>
+
+            {result.explanation && (
+              <p className="text-sm text-secondary" style={{ maxWidth: 500, margin: '0 auto var(--space-6)' }}>
+                {result.explanation}
+              </p>
+            )}
+
+            <button className="btn btn-ghost" onClick={() => setResult(null)}>Analyze Another Borrower</button>
+          </motion.div>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <div className="grid grid-2 gap-4 mb-6">
+              {fields.map(f => (
+                <div key={f.name} className="form-group">
+                  <label className="form-label">{f.label}</label>
+                  <input
+                    type={f.type}
+                    name={f.name}
+                    value={(formData as any)[f.name]}
+                    onChange={handleChange}
+                    className="form-input"
+                    required={f.name === 'first_name' || f.name === 'last_name' || f.name === 'loan_amount' || f.name === 'annual_income' || f.name === 'credit_score' || f.name === 'debt_to_income_ratio'}
+                    step={f.type === 'number' ? 'any' : undefined}
+                  />
+                </div>
+              ))}
             </div>
-            
-            <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '2rem' }} disabled={loading}>
-              {loading ? <Zap className="animate-pulse inline mr-2" /> : <ShieldCheck className="inline mr-2" />}
-              {loading ? 'Analyzing Neural Network...' : 'Generate AI Prediction'}
+            <button className="btn btn-primary w-full" type="submit" disabled={loading} style={{ padding: 'var(--space-4) var(--space-8)' }}>
+              {loading ? 'Analyzing...' : 'Run Prediction Model'}
             </button>
           </form>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }

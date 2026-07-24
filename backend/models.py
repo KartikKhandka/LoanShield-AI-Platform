@@ -41,6 +41,7 @@ class RecoveryRecommendation(Base):
     risk_category = Column(String(50), nullable=False)
     recommended_actions = Column(Text, nullable=False)
     rationale = Column(Text, nullable=True)
+    full_plan_json = Column(Text, nullable=True)  # Cache of the entire generated plan
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 class GeneratedMessage(Base):
