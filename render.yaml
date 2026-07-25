@@ -16,4 +16,3 @@ databases:
   - name: loanshield-db
     plan: free
     databaseName: loan_recovery_db
-    user: postgres
