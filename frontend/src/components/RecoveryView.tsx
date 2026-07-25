@@ -97,7 +97,7 @@ function CustomBorrowerSelect({ borrowers, selected, onSelect }: { borrowers: Bo
 export function RecoveryView({ initialBorrowerId }: { initialBorrowerId?: number | null }) {
   const [borrowers, setBorrowers] = useState<BorrowerProfile[]>([])
   const [selectedBorrower, setSelectedBorrower] = useState<BorrowerProfile | null>(null)
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+
   const [loading, setLoading] = useState(false)
   const [plan, setPlan] = useState<RecoveryPlan | null>(null)
 
